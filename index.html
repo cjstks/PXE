@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PXE 설치 서버 동작 애니메이션</title>
+    <style>
+        * {margin: 0; padding: 0; box-sizing: border-box;}
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            max-width: 1400px;
+            width: 100%;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            text-align: center;
+            color: #1e3c72;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .animation-area {
+            position: relative;
+            height: 600px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 15px;
+            margin: 30px 0;
+            overflow: hidden;
+            border: 3px solid #1e3c72;
+        }
+        .server {
+            position: absolute;
+            width: 140px;
+            height: 140px;
+            background: white;
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            border: 3px solid #ddd;
+            transition: all 0.4s ease;
+        }
+        .server.active {
+            transform: scale(1.1);
+            box-shadow: 0 12px 35px rgba(0,0,0,0.4);
+            border-color: #4CAF50;
+            animation: pulse 1s ease-in-out;
+        }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 12px 35px rgba(76, 175, 80, 0.4); }
+            50% { box-shadow: 0 12px 55px rgba(76, 175, 80, 0.8); }
+        }
+        .server-icon {font-size: 3em; margin-bottom: 10px;}
+        .server-name {font-weight: bold; color: #333; font-size: 0.9em; text-align: center;}
+        .client {left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 20;}
+        .dhcp-server {top: 60px; left: 80px; background: linear-gradient(135deg, #667eea, #764ba2); color: white;}
+        .tftp-server {top: 60px; right: 80px; background: linear-gradient(135deg, #f093fb, #f5576c); color: white;}
+        .http-server {top: 280px; left: 80px; background: linear-gradient(135deg, #4facfe, #00f2fe); color: white;}
+        .pxe-server {top: 280px; right: 80px; background: linear-gradient(135deg, #43e97b, #38f9d7); color: white;}
+
+        .data-packet {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: #FFC107;
+            border-radius: 50%;
+            box-shadow: 0 0 20px #FFC107;
+            opacity: 0;
+            z-index: 10;
+        }
+        .message-box {
+            position: absolute;
+            background: rgba(255,255,255,0.95);
+            padding: 12px 16px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            font-size: 0.9em;
+            max-width: 280px;
+            opacity: 0;
+            border: 2px solid #FFC107;
+            transition: opacity 0.4s ease;
+            z-index: 30; /* 클라이언트 위로 올라오게 */
+        }
+        .message-box.show {opacity: 1;}
+
+        .controls {text-align: center; margin-top: 30px;}
+        .btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 14px 36px;
+            font-size: 1.1em;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 0 10px;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s ease;
+        }
+        .btn:hover {transform: translateY(-2px); box-shadow: 0 8px 25px rgba(102, 126, 234, 0.6);}
+        .btn:disabled {background: #ccc; cursor: not-allowed; box-shadow: none;}
+
+        .status-bar {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 30px;
+            border: 2px solid #667eea;
+        }
+        .status-text {font-size: 1.2em; color: #333; text-align: center; font-weight: bold; transition: color 0.3s;}
+
+        .legend {display: flex; justify-content: center; gap: 30px; margin-top: 20px; flex-wrap: wrap;}
+        .legend-item {display: flex; align-items: center; gap: 10px;}
+        .legend-color {width: 30px; height: 30px; border-radius: 5px;}
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🖥️ PXE 설치 서버 동작 애니메이션</h1>
+
+    <div class="animation-area" id="animationArea">
+        <div class="server dhcp-server" id="dhcpServer"><div class="server-icon">🌐</div><div class="server-name">DHCP<br>서버</div></div>
+        <div class="server tftp-server" id="tftpServer"><div class="server-icon">📁</div><div class="server-name">TFTP<br>서버</div></div>
+        <div class="server http-server" id="httpServer"><div class="server-icon">🌍</div><div class="server-name">HTTP/FTP<br>서버</div></div>
+        <div class="server pxe-server" id="pxeServer"><div class="server-icon">⚙️</div><div class="server-name">PXE<br>서버</div></div>
+        <div class="server client" id="client"><div class="server-icon">💻</div><div class="server-name">클라이언트</div></div>
+    </div>
+
+    <div class="status-bar"><div class="status-text" id="statusText">시작 버튼을 눌러 PXE 부팅 과정을 확인하세요!</div></div>
+
+    <div class="controls">
+        <button class="btn" id="startBtn" onclick="startAnimation()">▶ 시작</button>
+        <button class="btn" onclick="resetAnimation()">🔄 다시보기</button>
+    </div>
+
+    <div class="legend">
+        <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #667eea, #764ba2);"></div><span>DHCP 서버</span></div>
+        <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #f093fb, #f5576c);"></div><span>TFTP 서버</span></div>
+        <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #4facfe, #00f2fe);"></div><span>HTTP/FTP 서버</span></div>
+        <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #43e97b, #38f9d7);"></div><span>PXE 서버</span></div>
+    </div>
+</div>
+
+<script>
+    let isAnimating = false;
+
+    function updateStatus(text, color="#333") {
+        const status = document.getElementById('statusText');
+        status.textContent = text;
+        status.style.color = color;
+    }
+
+    function activateServer(id) {document.getElementById(id).classList.add('active');}
+    function deactivateServer(id) {document.getElementById(id).classList.remove('active');}
+
+    function getCenter(el) {
+        const rect = el.getBoundingClientRect();
+        const parentRect = document.getElementById('animationArea').getBoundingClientRect();
+        return {x: rect.left - parentRect.left + rect.width/2, y: rect.top - parentRect.top + rect.height/2};
+    }
+
+    function createPacket(from, to, duration) {
+        return new Promise(resolve => {
+            const packet = document.createElement('div');
+            packet.className = 'data-packet';
+            packet.style.left = from.x + 'px';
+            packet.style.top = from.y + 'px';
+            document.getElementById('animationArea').appendChild(packet);
+
+            setTimeout(() => {
+                packet.style.opacity = '1';
+                packet.style.transition = `all ${duration}ms ease-in-out`;
+                packet.style.left = to.x + 'px';
+                packet.style.top = to.y + 'px';
+            }, 50);
+
+            setTimeout(() => {
+                packet.style.opacity = '0';
+                setTimeout(() => {packet.remove(); resolve();}, 300);
+            }, duration);
+        });
+    }
+
+    function showMessage(text, target, duration, positionAbove = false) {
+    return new Promise(resolve => {
+        // 메시지 박스 div 생성
+        const msg = document.createElement('div');
+        msg.className = 'message-box';
+        msg.textContent = text;
+
+        // 좌측 위치는 타겟의 중심 - 60px로 고정
+        msg.style.left = (target.x - 60) + 'px';
+
+        // positionAbove 인자가 true이면 타겟 위쪽(위로 80px), 아니면 아래쪽(아래로 80px)으로 위치 조정
+        if (positionAbove) {
+            msg.style.top = (target.y - 80) + 'px';
+        } else {
+            msg.style.top = (target.y + 80) + 'px';
+        }
+
+        // 애니메이션 영역에 메시지 추가
+        document.getElementById('animationArea').appendChild(msg);
+
+        // 짧은 시간 후에 메시지 표시 애니메이션 추가
+        setTimeout(() => {
+            msg.classList.add('show');
+        }, 50);
+
+        // duration 시간 후에 메시지 사라지게 한 후 제거
+        setTimeout(() => {
+            msg.style.opacity = '0';
+            setTimeout(() => {
+                msg.remove();
+                resolve();
+            }, 300);
+        }, duration);
+    });
+}
+
+        // 애니메이션 시작 함수
+        async function startAnimation() {
+        if (isAnimating) return;
+        isAnimating = true;
+        document.getElementById('startBtn').disabled = true;
+
+        // 각 요소의 중심 좌표 계산
+        const client = getCenter(document.getElementById('client'));
+        const dhcp = getCenter(document.getElementById('dhcpServer'));
+        const tftp = getCenter(document.getElementById('tftpServer'));
+        const http = getCenter(document.getElementById('httpServer'));
+        const pxe = getCenter(document.getElementById('pxeServer'));
+
+        // 1단계: 클라이언트 부팅 시작
+        updateStatus('1단계: 클라이언트 부팅 시작...', '#1e3c72');
+        // client 메시지는 클라이언트 위쪽에 표시되도록 positionAbove를 true로 전달
+        await showMessage('네트워크 부팅 시작!', client, 2000, true);
+        await new Promise(r => setTimeout(r, 1500));
+
+        // 2단계: DHCP 서버에 IP 요청
+        updateStatus('2단계: DHCP 서버에 IP 요청...', '#764ba2');
+        activateServer('dhcpServer');
+        await createPacket(client, dhcp, 1500);
+        await showMessage('IP 주소 요청!', dhcp, 2000);
+
+        // 3단계: DHCP 서버 응답
+        updateStatus('3단계: DHCP 서버 응답...', '#4CAF50');
+        await createPacket(dhcp, client, 1500);
+        // 클라이언트로부터 호출하는 메시지이므로 positionAbove를 true로 설정
+        await showMessage('IP: 192.168.1.100\nTFTP: 192.168.1.10', client, 2500, true);
+        deactivateServer('dhcpServer');
+
+        // 4단계: TFTP 서버에서 부트로더 다운로드
+        updateStatus('4단계: TFTP 서버에서 부트로더 다운로드...', '#f5576c');
+        activateServer('tftpServer');
+        await createPacket(client, tftp, 1500);
+        await showMessage('pxelinux.0 요청', tftp, 2000);
+        await createPacket(tftp, client, 1500);
+        // 클라이언트 메시지이므로 positionAbove=true
+        await showMessage('부트로더 전송 완료!', client, 2000, true);
+
+        // 5단계: 설정 파일 다운로드
+        updateStatus('5단계: 설정 파일 다운로드...', '#f5576c');
+        await createPacket(client, tftp, 1500);
+        await createPacket(tftp, client, 1500);
+        await showMessage('설정 파일 수신 완료', tftp, 2000);
+        deactivateServer('tftpServer');
+
+        // 6단계: PXE 서버 메뉴 표시
+        updateStatus('6단계: PXE 서버 메뉴 표시...', '#38f9d7');
+        activateServer('pxeServer');
+        await showMessage('Ubuntu / Windows 선택!', pxe, 3000);
+
+        // 7단계: 커널 다운로드
+        updateStatus('7단계: 커널 다운로드...', '#f5576c');
+        activateServer('tftpServer');
+        await createPacket(client, tftp, 1500);
+        await showMessage('커널 요청', tftp, 2000);
+        await createPacket(tftp, client, 1500);
+        // 클라이언트 메시지이므로 positionAbove=true로 지정
+        await showMessage('vmlinuz + initrd 완료', client, 2500, true);
+        deactivateServer('tftpServer');
+        deactivateServer('pxeServer');
+
+        updateStatus('8단계: HTTP 서버에서 OS 다운로드...', '#00f2fe');
+        activateServer('httpServer');
+        await createPacket(client, http, 1500);
+        await showMessage('OS 요청', http, 2000);
+        for (let i = 0; i < 5; i++) {
+            createPacket(http, client, 1000);
+            await new Promise(r => setTimeout(r, 300));
+        }
+        await showMessage('OS 다운로드 중... (수백 MB~GB)', http, 3000);
+        deactivateServer('httpServer');
+
+        updateStatus('9단계: 설치 완료!', '#4CAF50');
+        // 최종 클라이언트 메시지는 위에서 보이도록 positionAbove=true
+        await showMessage('🎉 설치 완료! 재부팅...', client, 3000, true);
+
+        updateStatus('PXE 부팅 프로세스 완료! 🎊', '#1e3c72');
+        isAnimating = false;
+        document.getElementById('startBtn').disabled = false;
+    }
+
+    function resetAnimation() {
+        document.querySelectorAll('.server').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.data-packet').forEach(p => p.remove());
+        document.querySelectorAll('.message-box').forEach(m => m.remove());
+        updateStatus('시작 버튼을 눌러 PXE 부팅 과정을 확인하세요!');
+        isAnimating = false;
+        document.getElementById('startBtn').disabled = false;
+    }
+</script>
+</body>
+</html>
